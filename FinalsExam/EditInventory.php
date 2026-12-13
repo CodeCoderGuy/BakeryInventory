@@ -1,95 +1,116 @@
 <?php
-require_once 'core/dbConfig.php';
+require_once 'core/dbconfig.php';
 require_once 'core/models(functions).php';
-require_once 'core/formhandler.php';
 
+// Require a signed-in user before displaying inventory controls.
 if (!isset($_SESSION['username'])) {
-    header("Location: login.php");
     $_SESSION['message'] = "Please log in to access the inventory editing page.";
+    header("Location: login.php");
     exit;
 }
 $editItem = isset($_GET['edit']) && $_GET['edit'] === 'true';
 $addItem = isset($_GET['add']) && $_GET['add'] === 'true';
+// Load active inventory for the table and edit actions.
+$InventoryItems = getInventory($pdo);
 ?>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Edit Inventory</title>
-	<style>
-		body {
-			font-family: "Arial";
-		}
-		input {
-			font-size: 1.5em;
-			height: 50px;
-			width: 200px;
-		}
-		table, th, td {
-		  border:1px solid black;
-		}
-	</style>
+    <meta charset="UTF-8">
+    <title>Update Inventory</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-	<?php $InventoryItems = getInventory($pdo); ?>
-    <h1>Edit Inventory</h1>
-    <h2><a href="homepage.php">Back to Home</a></h2>
+<div class="container">
+    <div class="topbar">
+        <h1>Update Inventory</h1>
+        <div>
+            <a href="?add=true" class="btn btn-success">+ Add New Item</a>
+            <a href="homepage.php" class="btn btn-secondary">Back to Home</a>
+        </div>
+    </div>
 
-    <?php if (isset($_SESSION['message'])){ ?>
-    <h3 style="color:red;"><?php echo $_SESSION['message']; ?></h3> 
-    <?php } unset($_SESSION['message']);  ?>
+    <?php if (isset($_SESSION['message'])): ?>
+        <div class="alert"><?php echo $_SESSION['message']; unset($_SESSION['message']); ?></div>
+    <?php endif; ?>
 
-    <table>
-        <tr>
-            <th>Product Name</th>
-            <th>Quantity</th>
-            <th>Price</th>
-            <th>Added By</th>
-            <th>Last Updated</th>
-            <th>Updated By</th>
-            <th>Actions</th>
-        </tr>
-        <?php
-        foreach ($InventoryItems as $item) {
-            echo "<tr>";
-            echo "<td>" . htmlspecialchars($item['product_name']) . "</td>";
-            echo "<td>" . htmlspecialchars($item['quantity']) . "</td>";
-            echo "<td>" . htmlspecialchars($item['price']) . "</td>";
-            echo "<td>" . htmlspecialchars($item['added_by']) . "</td>";
-            echo "<td>" . htmlspecialchars($item['last_updated']) . "</td>";
-            echo "<td>" . htmlspecialchars($item['updated_by']) . "</td>";
-            echo "<td><a href='?edit=true&inventory_id=" . urlencode($item['inventory_id']) . "'>Edit</a> / <a href='core/formhandler.php?deleteItem=" . $item['inventory_id'] . "'>Delete</a></td>";
-            echo "</tr>";
-        }
-        ?>
-    </table>
-    <br>
-       <h2><a href='?add=true'>Add Item</a></h2>
-    <br>
-    <?php if($addItem == true): ?>
-        <h2>Add Item</h2>
-        <form action="core/formhandler.php" method="POST">
-            <p><label for="product_name">Product Name: </label><input type="text" name="product_name" required></p>
-            <p><label for="quantity">Quantity: </label><input type="number" name="quantity" required></p>
-            <p><label for="price">Price: </label><input type="number" step="0.01" name="price" required></p>
-            <br>
-            <input type="submit" value="Add Item" name="addItem">
-        </form>
+    <div class="table-scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th>Image</th>
+                    <th>Product Name</th>
+                    <th>Quantity</th>
+                    <th>Price</th>
+                    <th>Added By</th>
+                    <th>Last Updated</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($InventoryItems as $item): ?>
+                    <tr>
+                        <td>
+                            <?php if (!empty($item['product_image']) && file_exists($item['product_image'])): ?>
+                                <img src="<?php echo htmlspecialchars($item['product_image']); ?>" class="thumb" alt="Product">
+                            <?php else: ?>
+                                <div class="no-img">No Image</div>
+                            <?php endif; ?>
+                        </td>
+                        <td><strong><?php echo htmlspecialchars($item['product_name']); ?></strong></td>
+                        <td><?php echo htmlspecialchars($item['quantity']); ?></td>
+                        <td>₱<?php echo number_format((float)$item['price'], 2); ?></td>
+                        <td><?php echo htmlspecialchars($item['added_by']); ?></td>
+                        <td><?php echo htmlspecialchars($item['last_updated']); ?></td>
+                        <td>
+                            <a href="?edit=true&inventory_id=<?php echo urlencode($item['inventory_id']); ?>" class="btn">Edit</a>
+                            <a href="core/formhandler.php?deleteItem=<?php echo $item['inventory_id']; ?>" class="btn btn-danger" 
+                                onclick="return confirm('Move this item to Recycle Bin?');">Delete</a>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+
+    <?php if ($addItem): ?>
+        <div class="form-card">
+            <h2>Add New Item</h2>
+            <form action="core/formhandler.php" method="POST" enctype="multipart/form-data">
+                <label>Product Name:</label>
+                <input type="text" name="product_name" required>
+                <label>Quantity:</label>
+                <input type="number" name="quantity" required>
+                <label>Price (PHP):</label>
+                <input type="number" step="0.01" name="price" required>
+                <label>Product Picture (Optional):</label>
+                <input type="file" name="product_image" accept="image/*">
+                <button type="submit" name="addItem" class="btn btn-success">Save Item</button>
+                <a href="EditInventory.php" class="btn btn-secondary">Cancel</a>
+            </form>
+        </div>
     <?php endif; ?>
-    <?php if($editItem == true): ?>
-        <?php 
-        $inventory_id = $_GET['inventory_id'];
-        $itemToEdit = getInventoryItem($pdo, $inventory_id);
-        ?>
-        <h2>Edit Item</h2>
-        <form action="core/formhandler.php" method="POST">
-            <input type="hidden" name="inventory_id" value="<?php echo htmlspecialchars($itemToEdit['inventory_id']); ?>">
-            <p><label for="product_name">Product Name: </label><input type="text" name="product_name" value="<?php echo htmlspecialchars($itemToEdit['product_name']); ?>"></p>
-            <p><label for="quantity">Quantity: </label><input type="number" name="quantity" value="<?php echo htmlspecialchars($itemToEdit['quantity']); ?>"></p>
-            <p><label for="price">Price: </label><input type="number" step="0.01" name="price" value="<?php echo htmlspecialchars($itemToEdit['price']); ?>"></p>
-            <br>
-            <input type="submit" value="Update Item" name="updateItem">
-        </form>
+
+    <?php if ($editItem && isset($_GET['inventory_id'])): 
+        $itemToEdit = getInventoryItem($pdo, $_GET['inventory_id']);
+    ?>
+        <div class="form-card">
+            <h2>Edit Item</h2>
+            <form action="core/formhandler.php" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="inventory_id" value="<?php echo htmlspecialchars($itemToEdit['inventory_id']); ?>">
+                <label>Product Name:</label>
+                <input type="text" name="product_name" value="<?php echo htmlspecialchars($itemToEdit['product_name']); ?>" required>
+                <label>Quantity:</label>
+                <input type="number" name="quantity" value="<?php echo htmlspecialchars($itemToEdit['quantity']); ?>" required>
+                <label>Price (PHP):</label>
+                <input type="number" step="0.01" name="price" value="<?php echo htmlspecialchars($itemToEdit['price']); ?>" required>
+                <label>Replace Picture (Optional):</label>
+                <input type="file" name="product_image" accept="image/*">
+                <button type="submit" name="updateItem" class="btn">Update Item</button>
+                <a href="EditInventory.php" class="btn btn-secondary">Cancel</a>
+            </form>
+        </div>
     <?php endif; ?>
+</div>
 </body>
 </html>
